@@ -1,0 +1,86 @@
+config:
+  output_file: "comprehensive_test.pcap"
+  variables:
+    CLIENT_IP: "172.16.10.100"
+    SERVER_IP: "172.16.10.200"
+    DNS_SERVER: "8.8.8.8"
+    CLIENT_MAC: "00:50:56:ab:cd:ef"
+    SERVER_MAC: "00:0c:29:12:34:56"
+    GATEWAY_MAC: "00:1a:2b:3c:4d:5e"
+  auto_fields:
+    tcp_session_tracking: true
+    ip_id_increment: true
+    delay_jitter_ms: 10
+    os_fingerprint:
+      - ip: ${CLIENT_IP}
+        ttl: 64
+        window_size: 65535
+      - ip: ${SERVER_IP}
+        ttl: 128
+        window_size: 8192
+
+packets:
+  # DNS Resolution
+  - description: "DNS Query for target.local"
+    delay_ms: 0
+    l2: Ether(src="${CLIENT_MAC}", dst="${GATEWAY_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${DNS_SERVER}")
+    l4: UDP(sport=54321, dport=53)
+    app: DNS(id=1001, qd=DNSQR(qname="target.local"))
+
+  - description: "DNS Response"
+    delay_ms: 30
+    l2: Ether(src="${GATEWAY_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${DNS_SERVER}", dst="${CLIENT_IP}")
+    l4: UDP(sport=53, dport=54321)
+    app: DNS(id=1001, qr=1, an=DNSRR(rrname="target.local", rdata="${SERVER_IP}"))
+
+  # ICMP Ping
+  - description: "ICMP Ping Request"
+    delay_ms: 100
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: ICMP(type=8, code=0, id=12345)
+    payload: "PingData123"
+
+  - description: "ICMP Ping Reply"
+    delay_ms: 20
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: ICMP(type=0, code=0, id=12345)
+    payload: "PingData123"
+
+  # HTTP Session with TCP handshake macro
+  - tcp_handshake:
+      client: ${CLIENT_IP}:50000
+      server: ${SERVER_IP}:443
+
+  - description: "HTTPS Request"
+    delay_ms: 50
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: TCP(sport=50000, dport=443, flags="PA")
+    payload: |
+      GET /secure HTTP/1.1\r\n
+      Host: target.local\r\n
+      User-Agent: TestClient/1.0\r\n
+      Accept: */*\r\n
+      \r\n
+
+  - description: "HTTPS Response with Binary"
+    delay_ms: 100
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: TCP(sport=443, dport=50000, flags="PA")
+    payload: |
+      HTTP/1.1 200 OK\r\n
+      Server: SecureServer/2.0\r\n
+      Content-Type: application/octet-stream\r\n
+      Content-Length: 32\r\n
+      \r\n
+      Binary response data for testing
+
+  # Connection teardown
+  - tcp_teardown:
+      client: ${CLIENT_IP}:50000
+      server: ${SERVER_IP}:443

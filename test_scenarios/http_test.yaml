@@ -1,0 +1,62 @@
+config:
+  output_file: "http_test.pcap"
+  variables:
+    CLIENT_IP: "192.168.1.100"
+    SERVER_IP: "203.0.113.10"
+    CLIENT_MAC: "00:50:56:12:34:56"
+    SERVER_MAC: "00:0C:29:AB:CD:EF"
+  auto_fields:
+    tcp_session_tracking: true
+    ip_id_increment: true
+    delay_jitter_ms: 3
+    os_fingerprint:
+      - ip: ${CLIENT_IP}
+        ttl: 64
+        window_size: 65535
+      - ip: ${SERVER_IP}
+        ttl: 64
+        window_size: 65535
+
+packets:
+  # TCP 3-way handshake using macro
+  - tcp_handshake:
+      client: ${CLIENT_IP}:45678
+      server: ${SERVER_IP}:80
+
+  # HTTP GET Request
+  - description: "HTTP GET Request"
+    delay_ms: 20
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: TCP(sport=45678, dport=80, flags="PA")
+    payload: |
+      GET /index.html HTTP/1.1\r\n
+      Host: ${SERVER_IP}\r\n
+      User-Agent: Mozilla/5.0 (Linux; U; X11)\r\n
+      Accept: text/html,application/xhtml+xml\r\n
+      Connection: keep-alive\r\n
+      \r\n
+
+  # HTTP 200 OK Response
+  - description: "HTTP 200 OK Response"
+    delay_ms: 50
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: TCP(sport=80, dport=45678, flags="PA")
+    payload: |
+      HTTP/1.1 200 OK\r\n
+      Server: Apache/2.4.41\r\n
+      Content-Type: text/html\r\n
+      Content-Length: 137\r\n
+      Connection: keep-alive\r\n
+      \r\n
+      <!DOCTYPE html>
+      <html>
+      <head><title>Test Page</title></head>
+      <body><h1>Hello World!</h1><p>This is a test page.</p></body>
+      </html>
+
+  # TCP connection teardown using macro
+  - tcp_teardown:
+      client: ${CLIENT_IP}:45678
+      server: ${SERVER_IP}:80

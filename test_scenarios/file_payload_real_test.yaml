@@ -1,0 +1,83 @@
+config:
+  output_file: "file_payload_real_test.pcap"
+  variables:
+    CLIENT_IP: "192.168.100.10"
+    SERVER_IP: "192.168.100.20"
+    CLIENT_MAC: "00:11:22:33:44:55"
+    SERVER_MAC: "AA:BB:CC:DD:EE:FF"
+  auto_fields:
+    tcp_session_tracking: true
+    ip_id_increment: true
+    delay_jitter_ms: 3
+    os_fingerprint:
+      - ip: ${CLIENT_IP}
+        ttl: 64
+        window_size: 65535
+      - ip: ${SERVER_IP}
+        ttl: 128
+        window_size: 8192
+
+packets:
+  # TCP handshake
+  - tcp_handshake:
+      client: ${CLIENT_IP}:54321
+      server: ${SERVER_IP}:80
+
+  # HTTP request for text file
+  - description: "HTTP GET request for text file"
+    delay_ms: 50
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: TCP(sport=54321, dport=80, flags="PA")
+    payload: |
+      GET /test_data.txt HTTP/1.1\r\n
+      Host: ${SERVER_IP}\r\n
+      User-Agent: PCAP-Maker-Test/1.0\r\n
+      Accept: text/plain\r\n
+      \r\n
+
+  # HTTP response with file payload
+  - description: "HTTP response with text file payload"
+    delay_ms: 100
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: TCP(sport=80, dport=54321, flags="PA")
+    payload: |
+      HTTP/1.1 200 OK\r\n
+      Server: TestServer/1.0\r\n
+      Content-Type: text/plain\r\n
+      Content-Length: 223\r\n
+      \r\n
+    payload_from_file: "files/test_data.txt"
+
+  # Another request for PNG image
+  - description: "HTTP GET request for PNG image"
+    delay_ms: 200
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: TCP(sport=54321, dport=80, flags="PA")
+    payload: |
+      GET /test_image.png HTTP/1.1\r\n
+      Host: ${SERVER_IP}\r\n
+      User-Agent: PCAP-Maker-Test/1.0\r\n
+      Accept: image/png\r\n
+      \r\n
+
+  # HTTP response with binary file payload
+  - description: "HTTP response with PNG image payload"
+    delay_ms: 150
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: TCP(sport=80, dport=54321, flags="PA")
+    payload: |
+      HTTP/1.1 200 OK\r\n
+      Server: TestServer/1.0\r\n
+      Content-Type: image/png\r\n
+      Content-Length: 67\r\n
+      \r\n
+    payload_from_file: "files/test_image.png"
+
+  # TCP teardown
+  - tcp_teardown:
+      client: ${CLIENT_IP}:54321
+      server: ${SERVER_IP}:80

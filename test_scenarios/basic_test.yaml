@@ -1,0 +1,49 @@
+config:
+  output_file: "basic_test.pcap"
+  variables:
+    CLIENT_IP: "192.168.1.10"
+    SERVER_IP: "10.0.0.5"
+    CLIENT_MAC: "00:11:22:33:44:55"
+    SERVER_MAC: "AA:BB:CC:DD:EE:FF"
+  auto_fields:
+    tcp_session_tracking: true
+    ip_id_increment: true
+    delay_jitter_ms: 2
+    os_fingerprint:
+      - ip: ${CLIENT_IP}
+        ttl: 64
+        window_size: 64240
+      - ip: ${SERVER_IP}
+        ttl: 128
+        window_size: 65535
+
+packets:
+  - description: "ICMP Ping Request"
+    delay_ms: 0
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: ICMP(type=8, code=0)
+
+  - description: "ICMP Ping Reply"
+    delay_ms: 10
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: ICMP(type=0, code=0)
+
+  - description: "TCP SYN to port 80"
+    delay_ms: 100
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: TCP(sport=12345, dport=80, flags="S")
+
+  - description: "TCP SYN/ACK response"
+    delay_ms: 15
+    l2: Ether(src="${SERVER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${SERVER_IP}", dst="${CLIENT_IP}")
+    l4: TCP(sport=80, dport=12345, flags="SA")
+
+  - description: "TCP ACK to complete handshake"
+    delay_ms: 5
+    l2: Ether(src="${CLIENT_MAC}", dst="${SERVER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${SERVER_IP}")
+    l4: TCP(sport=12345, dport=80, flags="A")

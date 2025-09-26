@@ -1,0 +1,44 @@
+config:
+  output_file: "dns_test.pcap"
+  variables:
+    CLIENT_IP: "192.168.1.50"
+    DNS_SERVER: "8.8.8.8"
+    CLIENT_MAC: "00:1B:21:AB:CD:EF"
+    ROUTER_MAC: "00:23:69:12:34:56"
+  auto_fields:
+    tcp_session_tracking: false
+    ip_id_increment: true
+    delay_jitter_ms: 1
+    os_fingerprint:
+      - ip: ${CLIENT_IP}
+        ttl: 64
+        window_size: 65535
+
+packets:
+  - description: "DNS Query for example.com"
+    delay_ms: 0
+    l2: Ether(src="${CLIENT_MAC}", dst="${ROUTER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${DNS_SERVER}")
+    l4: UDP(sport=53421, dport=53)
+    app: DNS(id=12345, qd=DNSQR(qname="example.com"))
+
+  - description: "DNS Response for example.com"
+    delay_ms: 30
+    l2: Ether(src="${ROUTER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${DNS_SERVER}", dst="${CLIENT_IP}")
+    l4: UDP(sport=53, dport=53421)
+    app: DNS(id=12345, qr=1, an=DNSRR(rrname="example.com", rdata="93.184.216.34"))
+
+  - description: "DNS Query for google.com"
+    delay_ms: 100
+    l2: Ether(src="${CLIENT_MAC}", dst="${ROUTER_MAC}")
+    l3: IP(src="${CLIENT_IP}", dst="${DNS_SERVER}")
+    l4: UDP(sport=53422, dport=53)
+    app: DNS(id=54321, qd=DNSQR(qname="google.com"))
+
+  - description: "DNS Response for google.com"
+    delay_ms: 25
+    l2: Ether(src="${ROUTER_MAC}", dst="${CLIENT_MAC}")
+    l3: IP(src="${DNS_SERVER}", dst="${CLIENT_IP}")
+    l4: UDP(sport=53, dport=53422)
+    app: DNS(id=54321, qr=1, an=DNSRR(rrname="google.com", rdata="142.250.191.14"))
